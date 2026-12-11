@@ -18,6 +18,9 @@ Return ONLY JSON with this shape:
   }));
   content.push({ type: 'text', text: prompt });
 
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(500).json({ error: 'The ANTHROPIC_API_KEY setting is missing in Vercel. Add it, then redeploy.' });
+  }
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -33,7 +36,10 @@ Return ONLY JSON with this shape:
       })
     });
     const data = await r.json();
-    if (!r.ok) return res.status(502).json({ error: 'The grading service had a problem. Please try again.' });
+    if (!r.ok) {
+      const detail = (data && data.error && data.error.message) || ('status ' + r.status);
+      return res.status(502).json({ error: 'Grading service error: ' + detail });
+    }
     const text = (data.content || []).map(b => b.text || '').join('');
     const json = JSON.parse(text.replace(/```json|```/g, '').trim());
     return res.status(200).json(json);
